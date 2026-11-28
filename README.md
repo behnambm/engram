@@ -27,3 +27,7 @@ A macOS clipboard manager. Copy as usual — search and paste anything you've co
 One SQLite database is the only source of truth. FTS5 ordered by `rowid DESC` (never `rank`) stays sub-millisecond at 100k clips — no in-memory mirror. Everything stays on your Mac.
 
 Deep dive: [`docs/clipboard-manager-research.md`](docs/clipboard-manager-research.md)
+
+## License
+
+Engram is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).
