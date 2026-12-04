@@ -3,391 +3,601 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101126">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F3F3F3">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <title>Engram — Your clipboard, remembered</title>
 <meta name="google-site-verification" content="ZgpOspjjjyKANHUMxGh9JFD8FZCkfkaEKw7BAVCG6LQ" />
 <meta name="description" content="A private, searchable clipboard history for macOS. Find copied text and images, then bring them back in seconds.">
 <link rel="icon" href="icon.png" type="image/png">
+<script>document.documentElement.classList.add('js');</script>
 <style>
   :root {
-    color-scheme: dark light;
-    --bg: #101126;
-    --surface: #171a38;
-    --surface-raised: #202349;
-    --text: #f5f5ff;
-    --muted: #b5b6d0;
-    --subtle: #888ba9;
-    --line: rgba(208, 210, 255, .13);
-    --accent: #8792ff;
-    --accent-bright: #a8b0ff;
-    --mint: #83ead2;
-    --pink: #f39ada;
-    --yellow: #ffd88a;
-    --shadow: 0 30px 90px rgba(0, 0, 0, .38);
+    color-scheme: light dark;
+    --accent:#299EF2; --violet:#7D5CFA; --mint:#33CC9E; --amber:#FAB033; --rose:#F55C6B;
+    --canvas:#F3F3F3; --bg:#FFFFFF; --surface-2:#EFEFEF;
+    --ink:#000000; --ink-2:#6F6F6F; --border:#E3E3E3; --disabled:#C8C8C8;
+    --stroke: color-mix(in srgb, var(--ink) 6%, transparent);
+    --hover:  color-mix(in srgb, var(--ink) 8%, transparent);
+    --shadow-window: 0 28px 80px rgba(0, 0, 0, .16);
+    --e-fade: .15s ease-out;
+    --e-move: .25s ease-out;
     --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
     --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", sans-serif;
-    --ease: cubic-bezier(.2,.8,.2,1);
   }
-  @media (prefers-color-scheme: light) {
+  @media (prefers-color-scheme: dark) {
     :root {
-      color-scheme: light;
-      --bg: #f6f6fc;
-      --surface: #fff;
-      --surface-raised: #f0f0fa;
-      --text: #17182d;
-      --muted: #535570;
-      --subtle: #696b87;
-      --line: rgba(35, 38, 83, .12);
-      --accent: #4c5bd2;
-      --accent-bright: #3949c5;
-      --mint: #147e6d;
-      --pink: #a33e8d;
-      --yellow: #8a5b00;
-      --shadow: 0 30px 90px rgba(32, 35, 90, .14);
+      --canvas:#000000; --bg:#121212; --surface-2:#1F1F1F;
+      --ink:#FFFFFF; --ink-2:#8A8A8A; --border:#262626; --disabled:#3A3A3A;
+      --stroke: color-mix(in srgb, var(--ink) 8%, transparent);
+      --shadow-window: 0 30px 90px rgba(0, 0, 0, .6);
     }
   }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; scroll-padding-top: 90px; }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 84px; }
   body {
-    margin: 0;
-    min-width: 320px;
-    overflow-x: hidden;
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--font);
-    font-size: 16px;
-    line-height: 1.6;
-    -webkit-font-smoothing: antialiased;
+    margin: 0; min-width: 320px; overflow-x: hidden;
+    background: var(--canvas); color: var(--ink);
+    font-family: var(--font); font-size: 14px; line-height: 1.6;
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
   }
+  h1, h2, h3, p { margin: 0; }
+  img { display: block; max-width: 100%; }
   a { color: inherit; }
-  button, a { -webkit-tap-highlight-color: transparent; }
-  a:focus-visible { outline: 3px solid var(--mint); outline-offset: 4px; border-radius: 5px; }
-  .shell { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
-  .ambient {
-    position: absolute; z-index: -1; top: -260px; left: 50%; width: min(1100px, 130vw); height: 800px;
-    transform: translateX(-50%); pointer-events: none; opacity: .52; filter: blur(2px);
-    background: radial-gradient(ellipse at 50% 42%, rgba(104, 93, 245, .34), transparent 56%),
-      radial-gradient(ellipse at 78% 45%, rgba(53, 196, 180, .16), transparent 39%),
-      radial-gradient(ellipse at 24% 55%, rgba(208, 92, 187, .16), transparent 34%);
-    animation: aurora 13s ease-in-out infinite alternate;
+  ::selection { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+  .shell { width: min(1080px, calc(100% - 48px)); margin-inline: auto; }
+
+  /* Header */
+  .site-header { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid transparent;
+    transition: background var(--e-fade), border-color var(--e-fade); }
+  .site-header.scrolled { background: color-mix(in srgb, var(--canvas) 84%, transparent);
+    border-bottom-color: var(--stroke);
+    -webkit-backdrop-filter: blur(20px) saturate(140%); backdrop-filter: blur(20px) saturate(140%); }
+  .nav { height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 15px;
+    letter-spacing: -.01em; text-decoration: none; }
+  .brand img { width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--stroke); }
+  .nav-links { display: flex; align-items: center; gap: 22px; }
+  .nav-links a:not(.btn) { font-size: 13px; color: var(--ink-2); text-decoration: none;
+    transition: color var(--e-fade); }
+  .nav-links a:not(.btn):hover { color: var(--ink); }
+
+  /* Buttons */
+  .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 40px; padding: 0 18px; border: 1px solid transparent; border-radius: 10px;
+    font-family: var(--font); font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap;
+    text-decoration: none; cursor: pointer;
+    transition: background var(--e-fade), border-color var(--e-fade), color var(--e-fade);
+    corner-shape: squircle; }
+  .btn svg { width: 14px; height: 14px; }
+  .btn-primary { background: var(--ink); color: var(--bg); }
+  .btn-primary:hover { background: color-mix(in srgb, var(--ink) 86%, var(--canvas)); }
+  .btn-quiet { background: transparent; border-color: var(--stroke); color: var(--ink); }
+  .btn-quiet:hover { background: var(--hover); }
+  .btn-sm { height: 30px; padding: 0 12px; border-radius: 9px; font-size: 12px; }
+  .spark { position: absolute; z-index: 5; width: 3px; height: 3px; border-radius: 50%;
+    background: color-mix(in srgb, var(--ink) 22%, transparent); pointer-events: none;
+    animation: fly .5s cubic-bezier(.1,.7,.3,1) forwards; }
+  @keyframes fly {
+    from { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    45%  { opacity: 1; }
+    to   { transform: translate(calc(var(--dx) - 50%), calc(var(--dy) - 50%)) scale(.3); opacity: 0; }
   }
-  @keyframes aurora { from { transform: translate(-52%, -1%) scale(.96); } to { transform: translate(-48%, 2%) scale(1.06); } }
-  .header { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid transparent; transition: background .25s, border-color .25s; }
-  .header.scrolled { background: color-mix(in srgb, var(--bg) 82%, transparent); border-color: var(--line); backdrop-filter: blur(18px); }
-  .nav { height: 72px; display:flex; align-items:center; justify-content:space-between; gap:24px; }
-  .brand { display:flex; align-items:center; gap:10px; text-decoration:none; font-weight:750; letter-spacing:-.03em; font-size:18px; }
-  .brand img { width:30px; height:30px; border-radius:9px; }
-  .nav-links { display:flex; align-items:center; gap:28px; }
-  .nav-links a { color:var(--muted); font-size:14px; text-decoration:none; transition:color .2s; }
-  .nav-links a:hover { color:var(--text); }
-  .nav-links .nav-cta { color:var(--text); padding:9px 16px; border:1px solid rgba(167,174,255,.38); border-radius:999px; background:rgba(112,122,245,.16); }
-  .nav-links .nav-cta:hover { background:rgba(112,122,245,.28); }
-  .hero { min-height:720px; display:grid; grid-template-columns: .92fr 1.08fr; align-items:center; gap:42px; padding:66px 0 88px; }
-  .eyebrow { display:inline-flex; align-items:center; gap:9px; margin:0 0 21px; color:var(--mint); text-transform:uppercase; letter-spacing:.13em; font-weight:700; font-size:11px; }
-  .live-dot { width:7px; height:7px; border-radius:50%; background:var(--mint); box-shadow:0 0 16px var(--mint); animation:dot 2.4s ease-in-out infinite; }
-  @keyframes dot { 50% { opacity:.48; box-shadow:0 0 4px var(--mint); } }
-  h1,h2,h3,p { margin-top:0; }
-  h1 { max-width:610px; margin-bottom:23px; font-family:var(--display); font-size:clamp(52px, 7vw, 86px); line-height:.98; letter-spacing:-.072em; font-weight:760; }
-  .gradient-word { color:transparent; background:linear-gradient(100deg, #9ca5ff 4%, #d19ce8 53%, #89e7d5 100%); -webkit-background-clip:text; background-clip:text; }
-  .hero-copy { max-width:490px; color:var(--muted); font-size:18px; line-height:1.65; }
-  .actions { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-top:30px; }
-  .button { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:50px; padding:0 21px; border:1px solid transparent; border-radius:999px; text-decoration:none; font-size:14px; font-weight:700; transition:transform .2s var(--ease), box-shadow .2s, background .2s; }
-  .button:hover { transform:translateY(-3px); }
-  .button-primary { color:#111329; background:linear-gradient(110deg, #aab2ff, #c2a5f2 58%, #9ce8d8); box-shadow:0 10px 35px rgba(132,130,255,.24); }
-  .button-primary:hover { box-shadow:0 15px 40px rgba(132,130,255,.38); }
-  .button-quiet { border-color:var(--line); color:var(--text); background:rgba(255,255,255,.035); }
-  .button-quiet:hover { background:rgba(255,255,255,.08); }
-  .button svg { width:16px; height:16px; }
-  .hero-note { margin:17px 0 0; color:var(--subtle); font-size:12px; }
-  .hero-art { position:relative; min-height:490px; display:grid; place-items:center; perspective:1100px; }
-  .orbit { position:absolute; width:430px; height:430px; border:1px solid rgba(152,160,255,.14); border-radius:50%; box-shadow:0 0 90px rgba(114,113,255,.11), inset 0 0 80px rgba(114,113,255,.06); animation:orbit 22s linear infinite; }
-  .orbit::before,.orbit::after { content:""; position:absolute; border:1px solid rgba(152,160,255,.09); border-radius:50%; inset:32px; }
-  .orbit::after { inset:75px; border-color:rgba(131,234,210,.12); }
-  @keyframes orbit { to { transform:rotate(360deg); } }
-  /* This illustration mirrors HistoryWindowController: 620×440pt, transparent
-     titlebar, native search field, date chips, inset rows, and a bottom status line. */
-  .app-window { position:relative; z-index:2; width:620px; height:440px; padding:0; overflow:hidden; transform:scale(.92); transform-origin:center; border:1px solid var(--line); border-radius:12px; color:var(--text); background:color-mix(in srgb,var(--surface) 78%, transparent); box-shadow:var(--shadow); backdrop-filter:blur(24px) saturate(150%); animation:window-float 7s ease-in-out infinite; }
-  @keyframes window-float { 50% { transform:scale(.92) translateY(-5px); } }
-  .titlebar { position:absolute; inset:0 0 auto; z-index:2; height:46px; display:flex; align-items:center; padding:0 14px; }
-  .traffic { width:9px; height:9px; border-radius:50%; background:#ff5f57; box-shadow:14px 0 #febc2e, 28px 0 #28c840; }
-  .window-search { height:36px; margin:46px 16px 0; display:flex; align-items:center; gap:10px; padding:0 12px; border:1px solid color-mix(in srgb,var(--text) 16%, transparent); border-radius:8px; background:color-mix(in srgb,var(--surface) 78%, transparent); color:var(--muted); font-size:15px; box-shadow:inset 0 1px 2px rgba(0,0,0,.06); }
-  .search-icon { width:13px; height:13px; flex:0 0 13px; border:1.5px solid var(--subtle); border-radius:50%; position:relative; }
-  .search-icon::after { content:""; position:absolute; width:5px; height:1.5px; right:-4px; bottom:-2px; transform:rotate(45deg); background:var(--subtle); }
-  .filter-row { display:flex; align-items:center; gap:4px; padding:8px 16px 8px; white-space:nowrap; }
-  .filter { padding:5px 8px; border-radius:7px; color:var(--text); font-size:12px; line-height:1.2; }
-  .filter.active { background:#0a84ff; color:#fff; }
-  .filter.favorites { margin-left:2px; }
-  .clip-row { position:relative; height:46px; margin:1px 8px; padding:4px 8px; display:flex; align-items:center; gap:10px; border-radius:8px; color:var(--text); }
-  .clip-row.selected { background:rgba(10,132,255,.22); }
-  .clip-icon { width:16px; height:16px; flex:0 0 16px; display:grid; place-items:center; color:var(--accent); font-size:14px; }
-  .clip-icon.safari { color:#3478d4; }
-  .clip-icon.terminal { width:17px; height:17px; border-radius:4px; background:#272a30; color:#f5f5f5; font-size:10px; }
-  .clip-icon.image { width:30px; height:30px; flex-basis:30px; border-radius:6px; color:#fff; background:linear-gradient(145deg,#81b8a2 0 35%,#e2b796 36% 61%,#545d91 62%); }
-  .clip-body { min-width:0; flex:1; }
-  .clip-text { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:14px; line-height:16px; }
-  .clip-meta { margin-top:1px; color:var(--subtle); font-size:11px; line-height:13px; }
-  .clip-row.selected .clip-meta { color:color-mix(in srgb,var(--text) 76%, transparent); }
-  .clip-actions { display:flex; align-items:center; gap:2px; padding:2px 4px; border-radius:14px; background:color-mix(in srgb,var(--surface) 92%, transparent); box-shadow:0 1px 5px rgba(0,0,0,.14); color:var(--accent); font-size:12px; }
-  .clip-actions span { width:22px; text-align:center; }
-  .window-footer { position:absolute; right:0; bottom:0; left:0; height:27px; display:flex; align-items:center; padding:0 17px; color:var(--subtle); font-size:10px; }
-  .orbit { width:510px; height:510px; border-color:color-mix(in srgb,var(--accent) 10%,transparent); box-shadow:0 0 100px rgba(114,113,255,.08); }
-  .scroll-cue { position:absolute; bottom:0; left:50%; transform:translateX(-50%); color:var(--subtle); font-size:11px; letter-spacing:.08em; text-transform:uppercase; }
-  .scroll-cue span { display:block; margin:6px auto 0; width:1px; height:25px; background:linear-gradient(var(--accent), transparent); animation:cue 1.8s ease-in-out infinite; }
-  @keyframes cue { 50% { transform:scaleY(.6); transform-origin:top; opacity:.5; } }
-  .proof { padding:28px 0 78px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
-  .proof-grid { display:grid; grid-template-columns:repeat(3,1fr); }
-  .proof-item { padding:6px 25px; text-align:center; border-right:1px solid var(--line); }
-  .proof-item:last-child { border:0; }
-  .proof-item strong { display:block; color:var(--text); font-size:14px; }
-  .proof-item span { color:var(--subtle); font-size:12px; }
-  section.content { padding:112px 0; }
-  .section-heading { max-width:690px; margin:0 auto 51px; text-align:center; }
-  .section-heading .eyebrow { justify-content:center; }
-  h2 { margin-bottom:15px; font-family:var(--display); font-size:clamp(36px,5vw,58px); line-height:1.05; letter-spacing:-.055em; }
-  .section-heading p:last-child { margin-bottom:0; color:var(--muted); font-size:16px; }
-  .feature-grid { display:grid; grid-template-columns:repeat(12,1fr); gap:16px; }
-  .feature { position:relative; min-height:220px; grid-column:span 4; padding:25px; overflow:hidden; border:1px solid var(--line); border-radius:20px; background:linear-gradient(145deg, color-mix(in srgb,var(--surface) 94%, var(--accent) 6%), var(--surface)); transition:transform .3s var(--ease), border-color .3s, box-shadow .3s; }
-  .feature:hover { transform:translateY(-5px); border-color:color-mix(in srgb,var(--accent) 50%,var(--line)); box-shadow:0 18px 45px rgba(0,0,0,.12); }
-  .feature.wide { grid-column:span 8; min-height:280px; }
-  .feature.tall { grid-row:span 2; }
-  .feature-icon { width:42px; height:42px; display:grid; place-items:center; margin-bottom:24px; border:1px solid rgba(153,162,255,.24); border-radius:13px; color:var(--accent-bright); background:rgba(121,130,255,.12); }
-  .feature-icon svg { width:20px; height:20px; }
-  .feature h3 { margin-bottom:8px; font-size:17px; letter-spacing:-.02em; }
-  .feature p { max-width:390px; margin:0; color:var(--muted); font-size:13px; line-height:1.65; }
-  .feature-art { position:absolute; right:18px; bottom:0; width:46%; height:75%; opacity:.85; pointer-events:none; }
-  .stack-card { position:absolute; right:5%; width:150px; height:88px; border:1px solid rgba(173,180,255,.28); border-radius:14px; background:linear-gradient(140deg,rgba(103,111,224,.3),rgba(35,38,79,.85)); box-shadow:0 15px 34px rgba(0,0,0,.18); }
-  .stack-card::before { content:""; position:absolute; top:16px; left:15px; width:40px; height:5px; border-radius:5px; background:rgba(196,200,255,.6); box-shadow:0 13px 0 rgba(196,200,255,.25), 50px 0 0 -1px rgba(196,200,255,.28); }
-  .stack-card:nth-child(1) { top:22%; transform:rotate(10deg); opacity:.35; }
-  .stack-card:nth-child(2) { top:13%; transform:rotate(4deg); opacity:.55; }
-  .stack-card:nth-child(3) { top:4%; transform:rotate(-4deg); animation:stack 5s ease-in-out infinite; }
-  @keyframes stack { 50% { transform:translateY(-6px) rotate(-1deg); } }
-  .tiny-orbit { position:absolute; width:150px; height:150px; right:17%; top:10%; border:1px dashed rgba(167,175,255,.35); border-radius:50%; animation:orbit 18s linear infinite; }
-  .tiny-orbit::after { content:"✦"; position:absolute; top:3px; left:30px; color:var(--yellow); font-size:17px; }
-  .privacy-band { position:relative; overflow:hidden; padding:82px 0; border-block:1px solid var(--line); background:linear-gradient(110deg, rgba(89,88,194,.19), rgba(79,198,177,.08) 55%, rgba(208,103,190,.12)); }
-  .privacy-layout { display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:48px; }
-  .privacy-layout h2 { max-width:520px; }
-  .privacy-layout p { max-width:490px; margin:0; color:var(--muted); }
-  .privacy-visual { position:relative; min-height:250px; display:grid; place-items:center; }
-  .shield { width:160px; height:180px; display:grid; place-items:center; clip-path:polygon(50% 0,92% 17%,87% 67%,50% 100%,13% 67%,8% 17%); background:linear-gradient(155deg,rgba(157,167,255,.34),rgba(109,226,203,.16)); filter:drop-shadow(0 12px 40px rgba(120,128,255,.2)); animation:shield 4.5s ease-in-out infinite; }
-  .shield::before { content:"✓"; width:114px; height:132px; display:grid; place-items:center; clip-path:polygon(50% 0,92% 17%,87% 67%,50% 100%,13% 67%,8% 17%); color:#b9ffec; background:rgba(17,20,49,.68); font-size:51px; font-weight:300; }
-  @keyframes shield { 50% { transform:translateY(-8px) scale(1.03); } }
-  .ring { position:absolute; width:235px; height:235px; border:1px solid rgba(154,166,255,.22); border-radius:50%; animation:orbit 26s linear infinite; }
-  .ring::after { content:""; position:absolute; top:20px; right:24px; width:8px; height:8px; border-radius:50%; background:var(--mint); box-shadow:0 0 15px var(--mint); }
-  .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; counter-reset:steps; }
-  .step { position:relative; padding:25px 22px; border-top:1px solid var(--line); counter-increment:steps; }
-  .step::before { content:"0" counter(steps); display:block; margin-bottom:24px; color:var(--accent); font-size:12px; font-weight:700; letter-spacing:.12em; }
-  .step h3 { margin-bottom:8px; font-size:15px; }
-  .step p { margin:0; color:var(--muted); font-size:13px; }
-  .final-cta { position:relative; overflow:hidden; margin:25px auto 85px; padding:64px 26px; border:1px solid rgba(169,176,255,.25); border-radius:26px; text-align:center; background:radial-gradient(ellipse at 50% 130%, rgba(111,124,255,.28), transparent 60%), var(--surface); }
-  .final-cta::before,.final-cta::after { content:""; position:absolute; width:180px; height:180px; border:1px solid rgba(169,176,255,.14); border-radius:50%; animation:orbit 24s linear infinite; }
-  .final-cta::before { top:-105px; left:9%; } .final-cta::after { right:8%; bottom:-115px; animation-direction:reverse; }
-  .final-cta h2 { position:relative; z-index:1; max-width:600px; margin:0 auto 12px; font-size:clamp(34px,5vw,52px); }
-  .final-cta p { position:relative; z-index:1; color:var(--muted); }
-  .final-cta .button { position:relative; z-index:1; margin-top:8px; }
-  footer { padding:24px 0 38px; border-top:1px solid var(--line); color:var(--subtle); font-size:12px; }
-  .footer-inner { display:flex; align-items:center; justify-content:space-between; gap:20px; }
-  .footer-links { display:flex; gap:20px; }
-  .footer-links a { color:var(--muted); text-decoration:none; }
-  .footer-links a:hover { color:var(--text); }
-  [data-reveal] { opacity:0; transform:translateY(22px); transition:opacity .7s var(--ease),transform .7s var(--ease); }
-  [data-reveal].visible { opacity:1; transform:translateY(0); }
-  @media (max-width:900px) {
-    .hero { grid-template-columns:1fr; gap:10px; padding-top:78px; text-align:center; }
-    .hero-copy { margin-inline:auto; }
-    .hero .eyebrow,.actions { justify-content:center; }
-    h1 { margin-inline:auto; }
-    .hero-art { min-height:470px; }
-    .scroll-cue { display:none; }
-    .feature { grid-column:span 6; }
-    .feature.wide { grid-column:span 12; }
-    .feature.tall { grid-row:span 1; }
+
+  /* Hero */
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 620px);
+    gap: 56px; align-items: center; padding: 64px 0 48px; }
+  .hero-copy { max-width: 460px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 20px;
+    padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 6%, transparent);
+    color: var(--ink); font-size: 12px; font-weight: 600; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); }
+  h1 { font-family: var(--display); font-size: clamp(40px, 4.9vw, 56px); line-height: 1.02;
+    letter-spacing: -.045em; font-weight: 600; margin-bottom: 20px; }
+  h1 span { display: block; color: var(--ink-2); }
+  .lede { max-width: 420px; color: var(--ink-2); font-size: 15px; line-height: 1.65; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+  .fine { margin-top: 14px; font-size: 11px; color: var(--ink-2); }
+  .hero-stage { display: grid; grid-template-columns: minmax(0, 620px); place-items: center;
+    width: 100%; min-width: 0; }
+
+  /* App window illustration — mirrors HistoryWindowController */
+  .app-window { width: 100%; max-width: 620px; height: 440px; display: flex; flex-direction: column;
+    background: var(--bg); border: 1px solid var(--stroke); border-radius: 16px;
+    box-shadow: var(--shadow-window); overflow: hidden; corner-shape: squircle; }
+  .win-bar { position: relative; flex: 0 0 38px; display: flex; align-items: center; padding: 0 14px; }
+  .lights { display: flex; gap: 8px; }
+  .lights i { width: 8px; height: 8px; border-radius: 50%;
+    background: color-mix(in srgb, var(--ink) 22%, transparent); }
+  .lights i:nth-child(2) { background: color-mix(in srgb, var(--ink) 16%, transparent); }
+  .lights i:nth-child(3) { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+  .win-title { position: absolute; left: 50%; transform: translateX(-50%);
+    font-size: 11px; font-weight: 600; color: var(--ink-2); }
+  .win-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 10px; }
+  .win-search { flex: 0 0 34px; margin-top: 8px; display: flex; align-items: center; gap: 8px;
+    padding: 0 10px; border: 1px solid var(--stroke); border-radius: 9px;
+    background: var(--surface-2); color: var(--ink-2); font-size: 12.5px; corner-shape: squircle; }
+  .search-icon { width: 12px; height: 12px; flex: 0 0 12px; border: 1.5px solid var(--ink-2);
+    border-radius: 50%; position: relative; }
+  .search-icon::after { content: ""; position: absolute; width: 5px; height: 1.5px; right: -4px;
+    bottom: -2px; transform: rotate(45deg); background: var(--ink-2); }
+  .win-search .key { margin-left: auto; font-size: 10px; font-weight: 600; color: var(--ink-2);
+    padding: 2px 6px; border-radius: 999px; border: 1px solid var(--stroke); background: var(--bg); }
+  .win-filters { flex: 0 0 auto; display: flex; gap: 4px; padding: 8px 2px; overflow: hidden; white-space: nowrap; }
+  .wchip { font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: 999px; color: var(--ink-2); }
+  .wchip.active { background: var(--ink); color: var(--bg); }
+  .win-list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .win-row { flex: 0 0 36px; display: flex; align-items: center; gap: 9px; padding: 0 8px;
+    border-radius: 9px; corner-shape: squircle; }
+  .win-row.selected { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .win-ic { width: 22px; height: 22px; flex: 0 0 22px; display: grid; place-items: center;
+    border-radius: 6px; background: color-mix(in srgb, var(--ink) 8%, transparent);
+    color: var(--ink-2); font-size: 10.5px; font-style: normal; }
+  .win-ic.img { background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ink) 18%, transparent) 0 45%,
+    color-mix(in srgb, var(--ink) 6%, transparent) 45% 100%); }
+  .win-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center;
+    line-height: 1.25; }
+  .win-txt .t, .win-txt .m { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .win-txt .t { font-size: 13px; }
+  .win-txt .m { font-size: 10.5px; color: var(--ink-2); }
+  .win-row.selected .win-txt .m { color: color-mix(in srgb, var(--ink) 58%, transparent); }
+  .win-actions { margin-left: auto; display: flex; gap: 2px; padding: 2px 6px;
+    border: 1px solid var(--stroke); border-radius: 999px; background: var(--bg);
+    color: var(--ink-2); font-size: 10px; }
+  .win-foot { margin-top: auto; flex: 0 0 30px; display: flex; align-items: center;
+    justify-content: space-between; padding: 0 4px; border-top: 1px solid var(--stroke);
+    color: var(--ink-2); font-size: 10.5px; }
+  .win-foot .num { font-variant-numeric: tabular-nums; }
+  .win-foot .local { display: inline-flex; align-items: center; gap: 5px; }
+  .win-foot .local svg { width: 9px; height: 9px; }
+
+  /* Proof */
+  .proof { margin-bottom: 96px; }
+  .proof-card { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; }
+  .stat { height: 54px; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 2px; border-radius: 12px; corner-shape: squircle; }
+  .stat .v { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .stat .c { font-size: 11px; color: var(--ink-2); }
+
+  /* Cards & sections */
+  .card { background: var(--bg); border: 1px solid var(--stroke); border-radius: 16px; corner-shape: squircle; }
+  .section { padding: 0 0 96px; }
+  .section-head { max-width: 600px; margin-bottom: 32px; }
+  .section-head h2 { margin-bottom: 10px; }
+  .section-head p { color: var(--ink-2); font-size: 14px; max-width: 560px; }
+  h2 { font-family: var(--display); font-size: clamp(28px, 3.4vw, 36px); line-height: 1.12;
+    letter-spacing: -.035em; font-weight: 600; }
+
+  /* Features */
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; }
+  .feature { position: relative; grid-column: span 4; min-height: 190px; padding: 18px; overflow: hidden; }
+  .feature.wide { grid-column: span 8; min-height: 200px; padding-right: calc(38% + 36px); }
+  .feature.link { display: block; text-decoration: none; transition: background var(--e-fade); }
+  .feature.link:hover { background: color-mix(in srgb, var(--ink) 3%, var(--bg)); }
+  .feature .icon { width: 40px; height: 40px; display: grid; place-items: center; margin-bottom: 16px;
+    border-radius: 11px; background: color-mix(in srgb, var(--ink) 8%, transparent);
+    color: var(--ink); corner-shape: squircle; }
+  .feature .icon svg { width: 18px; height: 18px; }
+  .feature h3 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; margin-bottom: 6px; }
+  .feature p { color: var(--ink-2); font-size: 12.5px; line-height: 1.6; max-width: 420px; }
+  .feature.wide p { max-width: 340px; }
+  .vig { position: absolute; top: 18px; right: 18px; bottom: 18px; width: 38%; display: flex;
+    flex-direction: column; gap: 6px; padding: 8px; overflow: hidden;
+    border: 1px solid var(--stroke); border-radius: 12px; background: var(--surface-2); corner-shape: squircle; }
+  .vig-search { flex: 0 0 26px; display: flex; align-items: center; gap: 6px; padding: 0 8px;
+    border-radius: 7px; border: 1px solid var(--stroke); background: var(--bg); }
+  .vig-search .search-icon { width: 9px; height: 9px; flex-basis: 9px; border-width: 1.2px; }
+  .vig-row { flex: 0 0 28px; display: flex; align-items: center; gap: 7px; padding: 0 8px;
+    border-radius: 7px; border: 1px solid var(--stroke); background: var(--bg); }
+  .vig-row .sq { width: 14px; height: 14px; flex: 0 0 14px; border-radius: 4px;
+    background: color-mix(in srgb, var(--ink) 9%, transparent); }
+  .vig .l { display: block; height: 4px; border-radius: 2px;
+    background: color-mix(in srgb, var(--ink) 13%, transparent); }
+  .vig .l.faint { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+  .w62 { width: 62%; } .w44 { width: 44%; } .w72 { width: 72%; }
+  .keys { display: flex; gap: 4px; margin-top: 14px; }
+  kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px;
+    border: 1px solid var(--stroke); border-bottom-width: 2px; border-radius: 6px;
+    background: var(--bg); font-family: var(--font); font-size: 11px; font-weight: 600;
+    line-height: 1; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .thumb { width: 56px; height: 38px; margin-top: 14px; border-radius: 8px; border: 1px solid var(--stroke);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--ink) 12%, transparent) 0 46%,
+      color-mix(in srgb, var(--ink) 4%, transparent) 46% 100%); }
+  .qr { width: 40px; height: 40px; margin-top: 14px; color: var(--ink-2); }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 14px; }
+  .chip-row span { padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    color: var(--ink-2); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+  .chip-row span.on { background: var(--ink); color: var(--bg); }
+  .switch { display: inline-flex; align-items: center; width: 30px; height: 18px; margin-top: 14px;
+    padding: 2px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+  .switch i { width: 14px; height: 14px; border-radius: 50%; background: var(--bg); border: 1px solid var(--stroke); }
+  .more { display: inline-flex; align-items: center; gap: 4px; margin-top: 12px;
+    font-size: 12px; font-weight: 600; color: var(--ink-2); transition: color var(--e-fade); }
+  .feature.link:hover .more { color: var(--ink); }
+
+  /* Privacy */
+  .privacy { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; padding: 28px; align-items: start; }
+  .privacy-copy p { margin-top: 10px; max-width: 420px; color: var(--ink-2); font-size: 13.5px; line-height: 1.65; }
+  .privacy-list { padding: 8px; border-radius: 12px; background: var(--surface-2);
+    display: flex; flex-direction: column; gap: 2px; corner-shape: squircle; }
+  .p-row { height: 38px; display: flex; align-items: center; gap: 10px; padding: 0 10px;
+    border-radius: 9px; font-size: 13px; }
+  .p-row .ic { width: 22px; height: 22px; flex: 0 0 22px; display: grid; place-items: center;
+    border-radius: 6px; background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+  .p-row .ic svg { width: 12px; height: 12px; }
+  .p-row .hint { margin-left: auto; color: var(--ink-2); font-size: 11.5px; }
+  /* Appearance → one effect only: the card is static, the checks draw. */
+  .js .privacy[data-reveal] { opacity: 1; transform: none; }
+  .js .check path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .js .privacy.in .check path { animation: draw .42s cubic-bezier(.4, 0, .2, 1) forwards; }
+  .js .privacy.in .p-row:nth-child(1) .check path { animation-delay: .05s; }
+  .js .privacy.in .p-row:nth-child(2) .check path { animation-delay: .11s; }
+  .js .privacy.in .p-row:nth-child(3) .check path { animation-delay: .17s; }
+  .js .privacy.in .p-row:nth-child(4) .check path { animation-delay: .23s; }
+  .js .privacy.in .p-row:nth-child(5) .check path { animation-delay: .29s; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+
+  /* Steps */
+  .group { display: flex; flex-direction: column; gap: 2px; padding: 8px; }
+  .step { display: flex; gap: 16px; padding: 16px 14px; border-radius: 9px; }
+  .step .n { width: 22px; flex: 0 0 22px; padding-top: 2px; font-size: 11px; font-weight: 600;
+    letter-spacing: .04em; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .step h3 { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+  .step p { max-width: 560px; color: var(--ink-2); font-size: 12.5px; }
+  .step kbd { min-width: 18px; height: 18px; padding: 0 4px; margin: 0 1px; border-radius: 5px;
+    font-size: 10px; vertical-align: 1px; }
+
+  /* CTA */
+  .cta { margin-bottom: 96px; padding: 56px 24px; border-radius: 18px; text-align: center; }
+  .cta h2 { max-width: 560px; margin: 0 auto 10px; }
+  .cta p { margin-bottom: 24px; color: var(--ink-2); }
+
+  /* Footer */
+  footer { padding: 24px 0 40px; border-top: 1px solid var(--stroke); color: var(--ink-2); font-size: 11.5px; }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  .foot-links { display: flex; gap: 18px; }
+  .foot a { color: var(--ink-2); text-decoration: none; transition: color var(--e-fade); }
+  .foot a:hover { color: var(--ink); }
+
+  /* Reveal — cascade, 14pt rise, 12ms stagger */
+  .js [data-reveal] { opacity: 0; transform: translateY(14px);
+    transition: opacity .15s ease-out var(--stagger, 0ms),
+      transform .35s cubic-bezier(.2, .7, .2, 1) var(--stagger, 0ms); }
+  .js [data-reveal].in { opacity: 1; transform: none; }
+
+  @media (max-width: 1120px) {
+    .hero { grid-template-columns: 1fr; gap: 40px; padding-top: 56px; text-align: center; }
+    .hero-copy { margin-inline: auto; }
+    .lede { margin-inline: auto; }
+    .actions { justify-content: center; }
+    h1 span { display: block; }
+    .hero-stage { width: 100%; }
   }
-  @media (max-width:620px) {
-    .shell { width:min(100% - 32px, 1120px); }
-    .nav { height:64px; }
-    .nav-links { gap:14px; }
-    .nav-links a:not(.nav-cta) { display:none; }
-    .nav-links .nav-cta { padding:8px 12px; }
-    .hero { min-height:0; padding:66px 0 70px; }
-    h1 { font-size:clamp(49px, 15vw, 72px); }
-    .hero-copy { font-size:16px; }
-     .hero-art { min-height:360px; margin-inline:-5px; }
-    .orbit { width:350px; height:350px; }
-    /* Preserve the app's real 620×440 proportion while scaling its 540pt minimum size for mobile. */
-    .app-window { width:620px; height:440px; transform:scale(.52); transform-origin:center; animation:window-float-mobile 7s ease-in-out infinite; }
-    @keyframes window-float-mobile { 50% { transform:scale(.52) translateY(-5px); } }
-    .proof { padding:23px 0 56px; }
-    .proof-grid { grid-template-columns:1fr; gap:15px; }
-    .proof-item { border:0; }
-    section.content { padding:78px 0; }
-    .section-heading { margin-bottom:34px; }
-    .feature-grid { display:flex; flex-direction:column; }
-    .feature { min-height:190px; }
-    .feature.wide { min-height:215px; }
-    .feature-art { width:40%; opacity:.55; }
-    .privacy-layout { grid-template-columns:1fr; gap:15px; text-align:center; }
-    .privacy-layout h2,.privacy-layout p { margin-inline:auto; }
-    .privacy-visual { min-height:210px; order:-1; }
-    .shield { transform:scale(.82); }
-    .steps { grid-template-columns:1fr; gap:5px; }
-    .step { padding:19px 5px; }
-    .step::before { margin-bottom:10px; }
-    .final-cta { margin:0 auto 60px; padding:52px 20px; }
-    .footer-inner { align-items:flex-start; flex-direction:column; }
+  @media (max-width: 980px) {
+    .feature { grid-column: span 6; }
+    .feature.wide { grid-column: span 12; }
+    .privacy { grid-template-columns: 1fr; gap: 24px; }
+  }
+  @media (max-width: 760px) {
+    .feature, .feature.wide { grid-column: span 12; padding: 18px; }
+    .vig { display: none; }
+    .feature.wide { min-height: 190px; }
+    .proof-card { grid-template-columns: 1fr; gap: 2px; }
+  }
+  @media (max-width: 640px) {
+    .shell { width: calc(100% - 32px); }
+    .nav { height: 56px; }
+    .nav-links { gap: 14px; }
+    .nav-links a:not(.btn) { display: none; }
+    .hero { padding: 48px 0 40px; }
+    .lede { font-size: 14px; }
+    .section { padding-bottom: 72px; }
+    .proof { margin-bottom: 72px; }
+    .cta { margin-bottom: 72px; padding: 40px 20px; }
+    .privacy { padding: 20px; }
+    .foot { align-items: flex-start; flex-direction: column; }
+    .win-actions { display: none; }
+    .win-search .key { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
-    *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
-    [data-reveal] { opacity:1; transform:none; }
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important; }
+    .js [data-reveal] { opacity: 1; transform: none; }
+    .js .check path { stroke-dashoffset: 0 !important; animation: none !important; }
   }
 </style>
 </head>
-<body>
-  <div class="ambient" aria-hidden="true"></div>
-  <header class="header">
+<body id="top">
+  <header class="site-header">
     <div class="shell nav">
       <a class="brand" href="#top"><img src="icon.png" alt="">Engram</a>
       <nav class="nav-links" aria-label="Main navigation">
         <a href="#features">Features</a>
         <a href="#privacy">Privacy</a>
-        <a class="nav-cta" href="https://github.com/behnambm/engram/releases/latest/download/Engram.dmg">Download <span aria-hidden="true">↗</span></a>
+        <a class="btn btn-primary btn-sm" href="https://github.com/behnambm/engram/releases/latest/download/Engram.dmg">Download</a>
       </nav>
     </div>
   </header>
-  <main id="top">
+
+  <main>
     <section class="shell hero">
-      <div class="hero-copy-block" data-reveal>
-        <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> The memory layer for your Mac</p>
-        <h1>Your clipboard.<br><span class="gradient-word">Never lost.</span></h1>
-        <p class="hero-copy">Everything you copy, ready when you need it. Search text, revisit images, and get back to what you were doing — with your history kept right on your Mac.</p>
+      <div class="hero-copy" data-reveal>
+        <p class="chip"><span class="dot" aria-hidden="true"></span>Ready when you are</p>
+        <h1>Your clipboard.<span>Never lost.</span></h1>
+        <p class="lede">Everything you copy, ready when you need it. Search text, revisit images, and get back to what you were doing — history kept right on your Mac.</p>
         <div class="actions">
-          <a class="button button-primary" href="https://github.com/behnambm/engram/releases/latest/download/Engram.dmg">
-            Get Engram <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <a class="btn btn-primary" href="https://github.com/behnambm/engram/releases/latest/download/Engram.dmg">
+            Download for macOS
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5v9m0 0 3.6-3.6M8 11.5 4.4 7.9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a>
-          <a class="button button-quiet" href="#how-it-works">See how it works <span aria-hidden="true">↓</span></a>
+          <a class="btn btn-quiet" href="#how">See how it works <span aria-hidden="true">↓</span></a>
         </div>
-        <p class="hero-note">Free · macOS 14 or later · No account needed</p>
+        <p class="fine">Free · macOS 14 or later · No account needed</p>
       </div>
-      <div class="hero-art" aria-label="Illustration of Engram clipboard history" role="img" data-reveal>
-        <div class="orbit" aria-hidden="true"></div>
-        <div class="app-window" aria-hidden="true">
-          <div class="titlebar"><span class="traffic"></span></div>
-          <div class="window-search"><span class="search-icon"></span><span>Search history</span></div>
-          <div class="filter-row"><span class="filter active">Any time</span><span class="filter">Past hour</span><span class="filter">Past 3 hours</span><span class="filter">Past 12 hours</span><span class="filter">Yesterday</span><span class="filter">Last week</span><span class="filter favorites">★ Favorites</span></div>
-          <div class="clip-row selected"><span class="clip-icon">▣</span><span class="clip-body"><span class="clip-text">Launch notes — milestones, owners, next steps</span><span class="clip-meta">Notes · 12s</span></span><span class="clip-actions"><span>▦</span><span>★</span><span>⌫</span></span></div>
-          <div class="clip-row"><span class="clip-icon safari">◉</span><span class="clip-body"><span class="clip-text">https://developer.apple.com/documentation/appkit</span><span class="clip-meta">Safari · 3m</span></span></div>
-          <div class="clip-row"><span class="clip-icon image">▧</span><span class="clip-body"><span class="clip-text">Image</span><span class="clip-meta">Figma · 8m</span></span></div>
-          <div class="clip-row"><span class="clip-icon terminal">›_</span><span class="clip-body"><span class="clip-text">git status --short</span><span class="clip-meta">Terminal · 12m</span></span></div>
-          <div class="clip-row"><span class="clip-icon">▤</span><span class="clip-body"><span class="clip-text">Design review: keyboard-first clipboard history</span><span class="clip-meta">Slack · 1h</span></span></div>
-          <div class="window-footer">1,284 clips</div>
+
+      <div class="hero-stage" data-reveal>
+        <div class="app-window" role="img" aria-label="Engram clipboard history window with search, time filters, and recent clips">
+          <div class="win-bar" aria-hidden="true">
+            <span class="lights"><i></i><i></i><i></i></span>
+            <span class="win-title">Engram</span>
+          </div>
+          <div class="win-body" aria-hidden="true">
+            <div class="win-search"><span class="search-icon"></span><span>Search history</span><span class="key">⌘F</span></div>
+            <div class="win-filters">
+              <span class="wchip active">Any time</span>
+              <span class="wchip">Past hour</span>
+              <span class="wchip">Past 3 hours</span>
+              <span class="wchip">Past 12 hours</span>
+              <span class="wchip">Yesterday</span>
+              <span class="wchip">Last week</span>
+            </div>
+            <div class="win-list">
+              <div class="win-row selected">
+                <span class="win-ic">▤</span>
+                <span class="win-txt"><span class="t">Launch notes — milestones, owners, next steps</span><span class="m">Notes · 12s</span></span>
+                <span class="win-actions"><span>▦</span><span>★</span><span>⌫</span></span>
+              </div>
+              <div class="win-row">
+                <span class="win-ic">◎</span>
+                <span class="win-txt"><span class="t">developer.apple.com/documentation/appkit</span><span class="m">Safari · 3m</span></span>
+              </div>
+              <div class="win-row">
+                <span class="win-ic img"></span>
+                <span class="win-txt"><span class="t">Screenshot — pricing page v3</span><span class="m">Figma · 8m</span></span>
+              </div>
+              <div class="win-row">
+                <span class="win-ic">›_</span>
+                <span class="win-txt"><span class="t">git status --short</span><span class="m">Terminal · 12m</span></span>
+              </div>
+              <div class="win-row">
+                <span class="win-ic">#</span>
+                <span class="win-txt"><span class="t">Design review: keyboard-first clipboard history</span><span class="m">Slack · 1h</span></span>
+              </div>
+              <div class="win-row">
+                <span class="win-ic">▦</span>
+                <span class="win-txt"><span class="t">Sprint 14 retro — what we shipped</span><span class="m">Notion · 2h</span></span>
+              </div>
+              <div class="win-row">
+                <span class="win-ic">›_</span>
+                <span class="win-txt"><span class="t">npm run build &amp;&amp; npm test</span><span class="m">Terminal · 4h</span></span>
+              </div>
+              <div class="win-row">
+                <span class="win-ic">✉</span>
+                <span class="win-txt"><span class="t">Re: launch checklist — final copy</span><span class="m">Mail · 6h</span></span>
+              </div>
+            </div>
+            <div class="win-foot">
+              <span class="num">1,284 clips</span>
+              <span class="local">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2M4 7h8v6H4V7Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+                On this Mac
+              </span>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="scroll-cue" aria-hidden="true">Scroll to explore<span></span></div>
     </section>
 
-    <section class="proof" aria-label="Engram at a glance">
-      <div class="shell proof-grid">
-        <div class="proof-item"><strong>Private by default</strong><span>Your clips stay on your Mac</span></div>
-        <div class="proof-item"><strong>Ready when you are</strong><span>Open history with a global shortcut</span></div>
-        <div class="proof-item"><strong>Made for real work</strong><span>Text, images, links, and more</span></div>
+    <section class="shell proof" aria-label="Engram at a glance">
+      <div class="card proof-card" data-reveal>
+        <div class="stat"><span class="v">100%</span><span class="c">stays on your Mac</span></div>
+        <div class="stat"><span class="v">⌥⌘V</span><span class="c">opens your history</span></div>
+        <div class="stat"><span class="v">0</span><span class="c">accounts required</span></div>
       </div>
     </section>
 
-    <section class="content" id="features">
+    <section class="section" id="features">
       <div class="shell">
-        <div class="section-heading" data-reveal>
-          <p class="eyebrow">A little more recall</p>
-          <h2>Small details.<br>Big relief.</h2>
+        <div class="section-head" data-reveal>
+          <h2>A little more recall.</h2>
           <p>Your clipboard history should feel instant, stay out of the way, and keep your information yours.</p>
         </div>
-        <div class="feature-grid">
-          <article class="feature wide" data-reveal>
-            <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m15.5 15.5 5 5M8 10.5h5M10.5 8v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div>
-            <h3>Search your whole history</h3><p>Type a word or fragment to bring a clip back into view. Results are ordered by recency, and the list keeps loading as you explore.</p>
-            <div class="feature-art" aria-hidden="true"><div class="tiny-orbit"></div><div class="stack-card"></div><div class="stack-card"></div><div class="stack-card"></div></div>
+        <div class="grid">
+          <article class="card feature wide" data-reveal>
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m15.5 15.5 5 5M8 10.5h5M10.5 8v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div>
+            <h3>Search your whole history</h3>
+            <p>Type a word or fragment to bring a clip back into view. Results are ordered by recency, and the list keeps loading as you explore.</p>
+            <div class="vig" aria-hidden="true">
+              <div class="vig-search"><span class="search-icon"></span><span class="l faint w62"></span></div>
+              <div class="vig-row"><span class="sq"></span><span class="l w62"></span></div>
+              <div class="vig-row"><span class="sq"></span><span class="l faint w72"></span></div>
+              <div class="vig-row"><span class="sq"></span><span class="l w44"></span></div>
+            </div>
           </article>
-          <article class="feature" data-reveal>
-            <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-            <h3>Bring a clip back</h3><p>Use the arrows to choose, then press Return or click. The clip goes onto your clipboard, ready to paste.</p>
+
+          <article class="card feature" data-reveal>
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <h3>Bring a clip back</h3>
+            <p>Use the arrows to choose, then press Return or click. The clip goes onto your clipboard, ready to paste.</p>
+            <div class="keys" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd><kbd>↵</kbd></div>
           </article>
-          <article class="feature" data-reveal>
-            <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11Z" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="9" r="1.4" fill="currentColor"/><path d="m5 17 5-5 3 3 2-2 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-            <h3>Images included</h3><p>Keep image clips alongside text, see thumbnails in history, and open a larger preview when you need it.</p>
+
+          <article class="card feature" data-reveal>
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2.5" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="10" r="1.4" fill="currentColor"/><path d="m5 18 5-5 3 3 2-2 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <h3>Images included</h3>
+            <p>Keep image clips alongside text, see thumbnails in history, and open a larger preview when you need it.</p>
+            <div class="thumb" aria-hidden="true"></div>
           </article>
-          <article class="feature" data-reveal>
-            <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zm4 0h2v6h-2zm-4 4h2v2h-2z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
-            <h3>QR codes, both ways</h3><p>Turn a text clip into a scannable QR image, or scan a QR code in an image clip and copy its contents.</p>
+
+          <article class="card feature" data-reveal>
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M14 14h2v2h-2zm4 0h2v6h-2zm-4 4h2v2h-2z" fill="currentColor"/></svg></div>
+            <h3>QR codes, both ways</h3>
+            <p>Turn a text clip into a scannable QR image, or scan a QR code in an image clip and copy its contents.</p>
+            <svg class="qr" viewBox="0 0 21 21" fill="currentColor" aria-hidden="true">
+              <rect x=".8" y=".8" width="5.4" height="5.4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <rect x="2.6" y="2.6" width="1.8" height="1.8"/>
+              <rect x="14.8" y=".8" width="5.4" height="5.4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <rect x="16.6" y="2.6" width="1.8" height="1.8"/>
+              <rect x=".8" y="14.8" width="5.4" height="5.4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <rect x="2.6" y="16.6" width="1.8" height="1.8"/>
+              <path d="M8 0h1.4v1.4H8zM10.4 1.4H11.8V4h-1.4zM12.8 0h1.4v1.4h-1.4zM8 4h1.4v1.4H8zM10.4 5.4H11.8V6.8h-1.4zM12.8 3h1.4v1.4h-1.4zM0 8h1.4v1.4H0zM2 9.4h1.4v1.4H2zM4 8h1.4v1.4H4zM6 9.4h1.4v1.4H6zM8 8h1.4v1.4H8zM10 9.4h1.4v1.4H10zM12 8h1.4v1.4H12zM14 9.4h1.4v1.4H14zM16 8h1.4v1.4H16zM18 9.4h1.8v1.4H18zM9.4 11H10.8v1.4H9.4zM11.8 12.4h1.4v1.4h-1.4zM14.2 11h1.4v1.4h-1.4zM16.6 12.4H18v1.4h-1.4zM19 11h1.4v1.4H19zM8 14h1.4v1.4H8zM10.4 15.4h1.4V19h-1.4zM12.8 14h1.4v1.4h-1.4zM15.2 15.4h1.4v1.4h-1.4zM17.6 14H19v1.4h-1.4zM10 17.4h1.4V19H10zM12.4 18h1.4v1.4h-1.4zM14.8 16.8h1.4v1.4h-1.4zM17.2 17.4h1.4V19h-1.4z"/>
+            </svg>
           </article>
-          <article class="feature" data-reveal>
-            <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5 14.6 9l5.9.8-4.3 4.2 1 6-5.2-2.8-5.2 2.8 1-6-4.3-4.2L9.4 9 12 3.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
-            <h3>Keep your favorites</h3><p>Star the clips you want to keep close. Favorites are protected when older history is trimmed.</p>
+
+          <article class="card feature" data-reveal>
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5 14.6 9l5.9.8-4.3 4.2 1 6-5.2-2.8-5.2 2.8 1-6-4.3-4.2L9.4 9 12 3.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+            <h3>Keep your favorites</h3>
+            <p>Star the clips you want to keep close. Favorites are protected when older history is trimmed.</p>
           </article>
-          <article class="feature" data-reveal>
-            <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 3v4m8-4v4M4 10h16m-11 4h2m3 0h2m-7 3h2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
-            <h3>Find it by time</h3><p>Filter history by a recent time window, from the past hour to the last week.</p>
+
+          <article class="card feature" data-reveal>
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 3v4m8-4v4M4 10h16m-11 4h2m3 0h2m-7 3h2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+            <h3>Find it by time</h3>
+            <p>Filter history by a recent time window, from the past hour to the last week.</p>
+            <div class="chip-row" aria-hidden="true"><span>1h</span><span class="on">3h</span><span>12h</span><span>24h</span><span>Week</span></div>
           </article>
-          <article class="feature" data-reveal>
-            <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 19 6v5.2c0 4.2-2.9 7.7-7 9.8-4.1-2.1-7-5.6-7-9.8V6l7-3Z" stroke="currentColor" stroke-width="1.6"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-            <h3>Pause whenever</h3><p>Temporarily stop capture from the menu bar, with a clear status indicator so you know when recording is paused.</p>
+
+          <article class="card feature" data-reveal>
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6"/><path d="M10 9v6M14 9v6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div>
+            <h3>Pause whenever</h3>
+            <p>Temporarily stop capture from the menu bar, with a clear status indicator so you know when recording is paused.</p>
+            <span class="switch" aria-hidden="true"><i></i></span>
           </article>
-          <article class="feature wide" data-reveal>
-            <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3m-11 0h12a2 2 0 0 1 2 2v8H4v-8a2 2 0 0 1 2-2Zm5 4v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-            <h3>Your history belongs to you</h3><p>Engram stores history locally. Set a retention limit, exclude recognized sensitive clipboard types, and decide when recording is on.</p>
-            <div class="feature-art" aria-hidden="true"><div class="stack-card"></div><div class="stack-card"></div><div class="stack-card"></div></div>
-          </article>
+
+          <a class="card feature link" href="#privacy" data-reveal>
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3m-11 0h12a2 2 0 0 1 2 2v8H4v-8a2 2 0 0 1 2-2Zm5 4v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <h3>Your history belongs to you</h3>
+            <p>History is stored locally. Set a retention limit, exclude sensitive clipboard types, and decide when recording is on.</p>
+            <span class="more">Privacy details <span aria-hidden="true">→</span></span>
+          </a>
         </div>
       </div>
     </section>
 
-    <section class="privacy-band" id="privacy">
-      <div class="shell privacy-layout">
-        <div data-reveal><p class="eyebrow">Your clipboard is personal</p><h2>Private, on purpose.</h2><p>Your history lives in a local database on your Mac. No account, no sync service, no telemetry. Engram also skips recognized concealed and transient pasteboard content.</p></div>
-        <div class="privacy-visual" aria-hidden="true" data-reveal><div class="ring"></div><div class="shield"></div></div>
-      </div>
-    </section>
-
-    <section class="content" id="how-it-works">
+    <section class="section" id="privacy">
       <div class="shell">
-        <div class="section-heading" data-reveal><p class="eyebrow">Back to your flow</p><h2>Copy. Find. Carry on.</h2><p>No new habit to learn — just a little more memory when you need it.</p></div>
-        <div class="steps">
-          <article class="step" data-reveal><h3>Copy like you always do</h3><p>Text and images are captured in the background. Pause recording from the menu bar any time.</p></article>
-          <article class="step" data-reveal><h3>Open your history</h3><p>Press ⌥⌘V or click the menu-bar icon. Search, filter, or browse older clips.</p></article>
-          <article class="step" data-reveal><h3>Choose and paste</h3><p>Press Return to put the selected clip on your clipboard, then paste it into the app you were using.</p></article>
+        <div class="card privacy" data-reveal>
+          <div class="privacy-copy">
+            <h2>Private, on purpose.</h2>
+            <p>Your history lives in a local database on your Mac. No account, no sync service, no telemetry. Engram also skips recognized concealed and transient pasteboard content.</p>
+          </div>
+          <div class="privacy-list" aria-label="Privacy details">
+            <div class="p-row"><span class="ic"><svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.6 6.4 11.5 12.5 4.8" pathLength="1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Storage</span><span class="hint">This Mac</span></div>
+            <div class="p-row"><span class="ic"><svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.6 6.4 11.5 12.5 4.8" pathLength="1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Sync service</span><span class="hint">None</span></div>
+            <div class="p-row"><span class="ic"><svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.6 6.4 11.5 12.5 4.8" pathLength="1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Account</span><span class="hint">Not required</span></div>
+            <div class="p-row"><span class="ic"><svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.6 6.4 11.5 12.5 4.8" pathLength="1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Telemetry</span><span class="hint">Off</span></div>
+            <div class="p-row"><span class="ic"><svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.6 6.4 11.5 12.5 4.8" pathLength="1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Concealed clips</span><span class="hint">Skipped</span></div>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="shell final-cta" data-reveal>
-      <h2>Make room for one less thing to remember.</h2>
-      <p>Free to use. Built for macOS. Ready when you are.</p>
-      <a class="button button-primary" href="https://github.com/behnambm/engram/releases/latest/download/Engram.dmg">Download Engram <span aria-hidden="true">↗</span></a>
+    <section class="section" id="how">
+      <div class="shell">
+        <div class="section-head" data-reveal>
+          <h2>Copy. Find. Carry on.</h2>
+          <p>No new habit to learn — just a little more memory when you need it.</p>
+        </div>
+        <div class="card group" data-reveal>
+          <article class="step">
+            <span class="n">01</span>
+            <div><h3>Copy like you always do</h3><p>Text and images are captured in the background. Pause recording from the menu bar any time.</p></div>
+          </article>
+          <article class="step">
+            <span class="n">02</span>
+            <div><h3>Open your history</h3><p>Press <kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd> or click the menu-bar icon. Search, filter, or browse older clips.</p></div>
+          </article>
+          <article class="step">
+            <span class="n">03</span>
+            <div><h3>Choose and paste</h3><p>Press Return to put the selected clip on your clipboard, then paste it into the app you were using.</p></div>
+          </article>
+        </div>
+      </div>
     </section>
+
+    <div class="shell">
+      <section class="card cta" data-reveal>
+        <h2>Make room for one less thing to remember.</h2>
+        <p>Free to use. Built for macOS. Ready when you are.</p>
+        <a class="btn btn-primary" href="https://github.com/behnambm/engram/releases/latest/download/Engram.dmg">
+          Download Engram
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5v9m0 0 3.6-3.6M8 11.5 4.4 7.9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </section>
+    </div>
   </main>
-  <footer><div class="shell footer-inner"><span>© Engram · A little more recall for macOS</span><nav class="footer-links" aria-label="Footer navigation"><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="https://github.com/behnambm/engram">GitHub</a></nav></div></footer>
+
+  <footer>
+    <div class="shell foot">
+      <span>© Engram · A little more recall for macOS</span>
+      <nav class="foot-links" aria-label="Footer navigation">
+        <a href="#features">Features</a>
+        <a href="#privacy">Privacy</a>
+        <a href="https://github.com/behnambm/engram">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
   <script>
     (function () {
-      var header = document.querySelector('.header');
-      function updateHeader() { header.classList.toggle('scrolled', window.scrollY > 8); }
-      updateHeader();
-      window.addEventListener('scroll', updateHeader, { passive: true });
+      var header = document.querySelector('.site-header');
+      function onScroll() { header.classList.toggle('scrolled', window.scrollY > 8); }
+      onScroll();
+      window.addEventListener('scroll', onScroll, { passive: true });
 
-      var items = document.querySelectorAll('[data-reveal]');
-      var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reduceMotion || !('IntersectionObserver' in window)) {
-        items.forEach(function (item) { item.classList.add('visible'); });
-        return;
-      }
-      var observer = new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('visible');
-            observer.unobserve(entry.target);
-          }
+      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var items = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
+
+      if (reduce || !('IntersectionObserver' in window)) {
+        items.forEach(function (el) { el.classList.add('in'); });
+      } else {
+        var observer = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in');
+              observer.unobserve(entry.target);
+            }
+          });
+        }, { threshold: .12, rootMargin: '0px 0px -32px 0px' });
+        items.forEach(function (el, i) {
+          el.style.setProperty('--stagger', (i % 6) * 12 + 'ms');
+          observer.observe(el);
         });
-      }, { threshold: .12, rootMargin: '0px 0px -35px 0px' });
-      items.forEach(function (item, index) {
-        item.style.transitionDelay = (index % 3) * 80 + 'ms';
-        observer.observe(item);
-      });
+      }
+
+      if (!reduce) {
+        document.querySelectorAll('.btn-primary').forEach(function (btn) {
+          btn.addEventListener('click', function (ev) {
+            var r = btn.getBoundingClientRect();
+            var x = ev.clientX - r.left;
+            var y = ev.clientY - r.top;
+            for (var i = 0; i < 12; i++) {
+              var a = i / 12 * Math.PI * 2 + (i % 2) * .2;
+              var d = 26 * (i % 2 ? .68 : 1);
+              var s = document.createElement('span');
+              s.className = 'spark';
+              s.style.left = x + 'px';
+              s.style.top = y + 'px';
+              s.style.setProperty('--dx', (Math.cos(a) * d).toFixed(2) + 'px');
+              s.style.setProperty('--dy', (Math.sin(a) * d).toFixed(2) + 'px');
+              btn.appendChild(s);
+              setTimeout(function (el) { return function () { el.remove(); }; }(s), 520);
+            }
+          });
+        });
+      }
     }());
   </script>
 </body>
